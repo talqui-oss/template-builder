@@ -5,9 +5,11 @@
 import type { Line, Span } from "./format";
 import type {
   ButtonIcon,
+  PaymentMethod,
   PreviewButton,
   PreviewHeader,
   PreviewModel,
+  PreviewOrderDetails,
 } from "./model";
 
 export type PreviewNode = {
@@ -39,6 +41,7 @@ export function previewTree(
 ): PreviewNode {
   const content = node("div", "tb-bubble__content", [
     ...(model.linkPreview ? [linkPreview(model.linkPreview.domain)] : []),
+    ...(model.orderDetails ? [orderBox(model.orderDetails)] : []),
     ...(model.header ? [header(model.header)] : []),
     ...(model.limitedTimeOffer
       ? [node("div", "tb-offer", [model.limitedTimeOffer.text])]
@@ -92,6 +95,51 @@ const linkPreview = (domain: string): PreviewNode =>
       },
     ),
     node("span", undefined, [domain]),
+  ]);
+
+function orderBox(order: PreviewOrderDetails): PreviewNode {
+  return node("div", "tb-order", [
+    node("div", "tb-order__reference", [order.reference]),
+    ...(order.document
+      ? [
+          node("div", "tb-order__row tb-order__document", [
+            node("span", "tb-order__pdf", ["PDF"]),
+            node("span", "tb-order__filename", [order.document.filename]),
+          ]),
+        ]
+      : []),
+    node("div", "tb-order__row", [
+      node("span", undefined, [order.payWith]),
+      node("span", "tb-order__methods", order.methods.map(paymentIcon)),
+    ]),
+    node("div", "tb-order__row tb-order__total", [
+      node("span", undefined, [order.totalLabel]),
+      node("strong", undefined, [order.total]),
+    ]),
+  ]);
+}
+
+const PAYMENT_ICONS: Record<PaymentMethod, string> = {
+  pix: "M8 1.5 10.4 4 8 6.5 5.6 4Zm0 8L10.4 12 8 14.5 5.6 12ZM4 5.5 6.5 8 4 10.5 1.5 8Zm8 0L14.5 8 12 10.5 9.5 8Z",
+  boleto:
+    "M2 3h1v10H2Zm2 0h.5v10H4Zm1.5 0h1v10h-1Zm2 0h.5v10H7.5Zm1.5 0h1.5v10H9Zm2.5 0h.5v10h-.5Zm1.5 0h1v10h-1Z",
+  link: "M6.5 9.5 9.5 6.5M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1",
+};
+
+const paymentIcon = (method: PaymentMethod): PreviewNode =>
+  node("span", "tb-order__method", [
+    node(
+      "svg",
+      undefined,
+      [node("path", undefined, [], { d: PAYMENT_ICONS[method] })],
+      {
+        viewBox: "0 0 16 16",
+        width: "16",
+        height: "16",
+        "data-method": method,
+        "aria-label": method,
+      },
+    ),
   ]);
 
 function header(h: PreviewHeader): PreviewNode {

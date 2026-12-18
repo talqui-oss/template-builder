@@ -15,11 +15,7 @@ export function validateAuthentication(
     minutes !== undefined &&
     (!Number.isInteger(minutes) || minutes < 1 || minutes > 90)
   ) {
-    report(
-      "OTP_CODE_EXPIRATION_RANGE",
-      "footer.codeExpirationMinutes",
-      "The code expiration must be a whole number of minutes from 1 to 90.",
-    );
+    report("OTP_CODE_EXPIRATION_RANGE", "footer.codeExpirationMinutes");
   }
 
   const { button } = template;
@@ -27,34 +23,19 @@ export function validateAuthentication(
     const text = button[field];
     if (text === undefined) continue;
     if (length(text) > 25)
-      report(
-        "OTP_BUTTON_TEXT_TOO_LONG",
-        `button.${field}`,
-        "OTP button text can have at most 25 characters.",
-      );
-    if (URL_LIKE.test(text))
-      report(
-        "OTP_BUTTON_TEXT_URL",
-        `button.${field}`,
-        "OTP button text cannot contain a link.",
-      );
+      report("OTP_BUTTON_TEXT_TOO_LONG", `button.${field}`, { max: 25 });
+    if (URL_LIKE.test(text)) report("OTP_BUTTON_TEXT_URL", `button.${field}`);
   }
 
   if (button.otpType === "COPY_CODE") return;
 
   const apps = button.supportedApps ?? [];
   if (apps.length === 0)
-    report(
-      "OTP_SUPPORTED_APPS_REQUIRED",
-      "button.supportedApps",
-      `${button.otpType} buttons need at least one Android app (package name and signature hash).`,
-    );
+    report("OTP_SUPPORTED_APPS_REQUIRED", "button.supportedApps", {
+      otpType: button.otpType,
+    });
   if (apps.length > 5)
-    report(
-      "OTP_SUPPORTED_APPS_TOO_MANY",
-      "button.supportedApps",
-      "An OTP button can list at most 5 apps.",
-    );
+    report("OTP_SUPPORTED_APPS_TOO_MANY", "button.supportedApps", { max: 5 });
 
   const seen = new Set<string>();
   apps.forEach((app, index) => {
@@ -63,30 +44,17 @@ export function validateAuthentication(
       !ANDROID_PACKAGE.test(app.packageName) ||
       app.packageName.length > 224
     ) {
-      report(
-        "OTP_PACKAGE_NAME_INVALID",
-        `${at}.packageName`,
-        "Use the Android package name, e.g. com.example.app (at most 224 characters).",
-      );
+      report("OTP_PACKAGE_NAME_INVALID", `${at}.packageName`);
     }
     if (!SIGNATURE_HASH.test(app.signatureHash)) {
-      report(
-        "OTP_SIGNATURE_HASH_INVALID",
-        `${at}.signatureHash`,
-        "The app signature hash has exactly 11 characters (letters, numbers, +, / or =).",
-      );
+      report("OTP_SIGNATURE_HASH_INVALID", `${at}.signatureHash`);
     }
     const key = `${app.packageName}:${app.signatureHash}`;
-    if (seen.has(key))
-      report("OTP_SUPPORTED_APP_DUPLICATED", at, "This app is listed twice.");
+    if (seen.has(key)) report("OTP_SUPPORTED_APP_DUPLICATED", at);
     seen.add(key);
   });
 
   if (button.otpType === "ZERO_TAP" && button.zeroTapTermsAccepted !== true) {
-    report(
-      "OTP_ZERO_TAP_TERMS_NOT_ACCEPTED",
-      "button.zeroTapTermsAccepted",
-      "Zero-tap buttons require `zeroTapTermsAccepted: true` to accept Meta's zero-tap terms.",
-    );
+    report("OTP_ZERO_TAP_TERMS_NOT_ACCEPTED", "button.zeroTapTermsAccepted");
   }
 }

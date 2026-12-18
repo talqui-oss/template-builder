@@ -5,9 +5,11 @@ import {
   toPreviewModel,
   type EditorLabels,
   type EditorOption,
+  type EditorOptions,
   type Issue,
   type Platform,
   type PreviewNode,
+  type PreviewOptions,
   type Template,
   type Variables,
 } from "@talqui-oss/template-builder";
@@ -24,6 +26,8 @@ export const TemplatePreview = defineComponent({
     platform: { type: String as PropType<Platform>, default: "ios" },
     /** Time shown in the bubble, e.g. `"21:11"`. */
     time: { type: String },
+    /** Sample order for order details templates (reference, amount, payment methods). */
+    orderDetails: { type: Object as PropType<PreviewOptions["orderDetails"]> },
   },
   /** Emitted with the validation issues whenever they change. The preview renders either way. */
   emits: { issues: (issues: Issue[]) => Array.isArray(issues) },
@@ -38,7 +42,10 @@ export const TemplatePreview = defineComponent({
   },
   computed: {
     model() {
-      return toPreviewModel(this.template, { values: this.values });
+      return toPreviewModel(this.template, {
+        values: this.values,
+        orderDetails: this.orderDetails,
+      });
     },
     issuesKey(): string {
       return JSON.stringify(this.model.issues);
@@ -74,6 +81,12 @@ export const TemplateEditor = defineComponent({
     languages: { type: Array as PropType<EditorOption[]> },
     /** Texts to replace, e.g. to show the editor in another language. */
     labels: { type: Object as PropType<Partial<EditorLabels>> },
+    /** Categories offered. Default: all three. */
+    categories: { type: Array as PropType<EditorOptions["categories"]> },
+    /** Header types offered. */
+    headerTypes: { type: Array as PropType<EditorOptions["headerTypes"]> },
+    /** Button types the editor creates. */
+    buttonTypes: { type: Array as PropType<EditorOptions["buttonTypes"]> },
   },
   data() {
     // Element ids for label/input pairs, unique per editor on the page.
@@ -103,6 +116,9 @@ export const TemplateEditor = defineComponent({
       idPrefix: this.idPrefix,
       languages: this.languages,
       labels: this.labels,
+      categories: this.categories,
+      headerTypes: this.headerTypes,
+      buttonTypes: this.buttonTypes,
     });
     return toEditorVNode(tree, this.edit);
   },

@@ -132,7 +132,7 @@ function fieldNode(field: EditorField, id: string): PreviewNode {
       field.kind === "textarea" ? "textarea" : "input",
       [
         "tb-editor__input",
-        field.mono && "tb-editor__input--mono",
+        (field.kind === "file" || field.mono) && "tb-editor__input--mono",
         field.kind === "textarea" && "tb-editor__input--area",
       ]
         .filter(Boolean)
@@ -142,8 +142,11 @@ function fieldNode(field: EditorField, id: string): PreviewNode {
         id,
         value: field.value,
         ...(field.kind === "text" && { type: "text" }),
+        // Without an upload handler, a file is picked by its public URL.
+        ...(field.kind === "file" && { type: "url" }),
         ...(field.kind === "textarea" && { rows: "7" }),
-        ...(field.placeholder && { placeholder: field.placeholder }),
+        ...("placeholder" in field &&
+          field.placeholder && { placeholder: field.placeholder }),
       },
     );
 

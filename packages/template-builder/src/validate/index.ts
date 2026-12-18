@@ -2,11 +2,13 @@ import type { Template } from "../schema/types";
 import { textFields } from "../variables";
 import { validateAuthentication } from "./authentication";
 import { codes, type Code } from "./codes";
+import { MESSAGES } from "./messages";
 import { validateStandard } from "./standard";
 import { placeholders } from "./text";
 import type {
   Context,
   Issue,
+  IssueParams,
   ValidateOptions,
   ValidationResult,
 } from "./types";
@@ -34,10 +36,12 @@ export function validate(
 ): ValidationResult {
   const issues: Issue[] = [];
   const disabled = new Set(options.disable);
+  const catalog = MESSAGES[options.locale ?? "en"] ?? MESSAGES.en;
   const ctx: Context = {
-    report: (code, path, message) => {
-      if (!disabled.has(code))
-        issues.push({ code, path, message, severity: codes[code] });
+    report: (code, path, params = {}) => {
+      if (disabled.has(code)) return;
+      const message = (options.messages?.[code] ?? catalog[code])(params);
+      issues.push({ code, path, message, params, severity: codes[code] });
     },
     options: {
       shortenerDomains: options.shortenerDomains ?? SHORTENERS,
@@ -48,39 +52,26 @@ export function validate(
 
   const shapeError = checkShape(template);
   if (shapeError) {
-    ctx.report("SCHEMA_INVALID", shapeError.path, shapeError.message);
+    ctx.report("SCHEMA_INVALID", shapeError.path, shapeError.params);
     return { valid: false, issues };
   }
 
   const { report } = ctx;
-  if (!/^[a-z0-9_]+$/.test(template.name))
-    report(
-      "NAME_INVALID",
-      "name",
-      "Use only lowercase letters, numbers and underscores, e.g. order_shipped.",
-    );
-  if (template.name.length > 512)
-    report(
-      "NAME_TOO_LONG",
-      "name",
-      "The name can have at most 512 characters.",
-    );
+  if (template.name.trim() === "") report("NAME_REQUIRED", "name");
+  else if (!/^[a-z0-9_]+$/.test(template.name)) report("NAME_INVALID", "name");
+  if (template.name.length > 512) report("NAME_TOO_LONG", "name", { max: 512 });
   if (!/^[a-z]{2,3}(_[A-Z]{2})?$/.test(template.language))
-    report(
-      "LANGUAGE_INVALID",
-      "language",
-      'Use a locale code such as "en_US", "pt_BR" or "es".',
-    );
+    report("LANGUAGE_INVALID", "language");
 
   const ttl = template.messageSendTtlSeconds;
   if (ttl !== undefined) {
     const [min, max] = TTL_RANGE[template.category];
     if (ttl < min || ttl > max)
-      report(
-        "TTL_OUT_OF_RANGE",
-        "messageSendTtlSeconds",
-        `For ${template.category} templates the TTL must be between ${min} and ${max} seconds.`,
-      );
+      report("TTL_OUT_OF_RANGE", "messageSendTtlSeconds", {
+        category: template.category,
+        min,
+        max,
+      });
   }
 
   if (template.category === "AUTHENTICATION")
@@ -102,88 +93,65 @@ function validateVariables(template: Template, { report }: Context) {
     const seen = new Set<string>();
     for (const p of placeholders(field.text)) {
       if (!p.valid || p.name.length > 32) {
-        report(
-          "PLACEHOLDER_INVALID",
-          field.path,
-          `"${p.raw}" is not a valid variable. Use a name with lowercase letters, numbers and underscores (up to 32), e.g. {{first_name}}.`,
-        );
+        report("PLACEHOLDER_INVALID", field.path, { placeholder: p.raw });
         continue;
       }
       if (seen.has(p.name))
-        report(
-          "PLACEHOLDER_DUPLICATED",
-          field.path,
-          `"${p.raw}" appears twice in the same text. Use a second variable instead.`,
-        );
+        report("PLACEHOLDER_DUPLICATED", field.path, { placeholder: p.raw });
       seen.add(p.name);
       used.add(p.name);
       if (!(p.name in declared))
-        report(
-          "VARIABLE_NOT_DECLARED",
-          `variables.${p.name}`,
-          `Add an example for "${p.name}" in variables.`,
-        );
+        report("VARIABLE_NOT_DECLARED", `variables.${p.name}`, {
+          name: p.name,
+        });
     }
   }
 
   for (const [name, variable] of Object.entries(declared)) {
     if (!variable.example?.trim())
-      report(
-        "VARIABLE_MISSING_EXAMPLE",
-        `variables.${name}.example`,
-        `Add an example value for "${name}".`,
-      );
+      report("VARIABLE_MISSING_EXAMPLE", `variables.${name}.example`, { name });
     if (!used.has(name))
-      report(
-        "VARIABLE_UNUSED",
-        `variables.${name}`,
-        `"${name}" is declared but not used in the template.`,
-      );
+      report("VARIABLE_UNUSED", `variables.${name}`, { name });
   }
 }
 
 function checkShape(
   template: unknown,
-): { path: string; message: string } | undefined {
+): { path: string; params: IssueParams } | undefined {
   const t = template as Record<string, unknown> | null;
   if (typeof t !== "object" || t === null)
-    return { path: "", message: "A template must be an object." };
+    return { path: "", params: { reason: "object" } };
   for (const field of ["name", "language"]) {
     if (typeof t[field] !== "string")
-      return { path: field, message: `"${field}" must be a string.` };
+      return { path: field, params: { reason: "string", field } };
   }
   if (!CATEGORIES.includes(t.category as string))
-    return {
-      path: "category",
-      message: "category must be MARKETING, UTILITY or AUTHENTICATION.",
-    };
+    return { path: "category", params: { reason: "category" } };
   if (t.category === "AUTHENTICATION") {
     const button = t.button as Record<string, unknown> | undefined;
     if (button?.type !== "OTP")
-      return {
-        path: "button",
-        message:
-          'Authentication templates need one button: { type: "OTP", otpType }.',
-      };
+      return { path: "button", params: { reason: "otpButton" } };
     return undefined;
   }
   if (typeof (t.body as Record<string, unknown> | undefined)?.text !== "string")
-    return { path: "body.text", message: "body.text must be a string." };
+    return {
+      path: "body.text",
+      params: { reason: "string", field: "body.text" },
+    };
   const buttons = t.buttons ?? [];
   if (
     !Array.isArray(buttons) ||
     buttons.some((b) => typeof b?.type !== "string")
   )
-    return {
-      path: "buttons",
-      message: "buttons must be an array of objects with a type.",
-    };
+    return { path: "buttons", params: { reason: "buttons" } };
   return undefined;
 }
 
 export { codes, type Code };
+export type { Locale, Messages } from "./messages";
 export type {
   Issue,
+  IssueParams,
   Severity,
   ValidateOptions,
   ValidationResult,

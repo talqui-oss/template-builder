@@ -40,11 +40,7 @@ export function validateButtons(
   const { report } = ctx;
 
   if (!inCard && buttons.length > 10)
-    report(
-      "BUTTONS_TOO_MANY",
-      path,
-      `A template can have at most 10 buttons; this one has ${buttons.length}.`,
-    );
+    report("BUTTONS_TOO_MANY", path, { max: 10, count: buttons.length });
 
   const counts = new Map<Button["type"], number>();
   for (const button of buttons)
@@ -52,47 +48,26 @@ export function validateButtons(
   for (const [type, count] of counts) {
     const limit = PER_TYPE_LIMIT[type];
     if (limit !== undefined && count > limit)
-      report(
-        "BUTTONS_TYPE_LIMIT",
-        path,
-        `At most ${limit} ${type} button${limit > 1 ? "s" : ""} per template; found ${count}.`,
-      );
+      report("BUTTONS_TYPE_LIMIT", path, { type, max: limit, count });
   }
 
   const quickReplies = buttons.map((b) => b.type === "QUICK_REPLY");
   const firstQr = quickReplies.indexOf(true);
   const lastQr = quickReplies.lastIndexOf(true);
   if (firstQr >= 0 && quickReplies.slice(firstQr, lastQr + 1).includes(false)) {
-    report(
-      "QUICK_REPLIES_NOT_GROUPED",
-      path,
-      "Quick reply buttons must be next to each other, all before or all after the other buttons.",
-    );
+    report("QUICK_REPLIES_NOT_GROUPED", path);
   }
 
-  if (!inCard && buttons.length > 3)
-    report(
-      "BUTTONS_PARTLY_HIDDEN",
-      path,
-      'With more than 3 buttons, WhatsApp shows 2 and puts the rest behind "See all options".',
-    );
+  if (!inCard && buttons.length > 3) report("BUTTONS_PARTLY_HIDDEN", path);
   if (
     !inCard &&
     (buttons.length >= 4 || (firstQr >= 0 && quickReplies.includes(false)))
   ) {
-    report(
-      "BUTTONS_DESKTOP_UNSUPPORTED",
-      path,
-      "Templates with 4 or more buttons, or quick replies mixed with other buttons, are not shown on WhatsApp Desktop.",
-    );
+    report("BUTTONS_DESKTOP_UNSUPPORTED", path);
   }
 
   if (counts.has("COPY_CODE") && template.category !== "MARKETING") {
-    report(
-      "CATEGORY_MISMATCH",
-      "category",
-      "Templates with a COPY_CODE button must use the MARKETING category.",
-    );
+    report("CATEGORY_MISMATCH", "category", { reason: "copyCode" });
   }
 
   const labels = new Map<string, number>();
@@ -102,11 +77,10 @@ export function validateButtons(
       validateLabel(button.text, `${at}.text`, ctx);
       if (button.text !== "") {
         if (labels.has(button.text))
-          report(
-            "BUTTON_LABEL_DUPLICATED",
-            `${at}.text`,
-            `"${button.text}" is already used by button ${labels.get(button.text)}. Labels must be unique.`,
-          );
+          report("BUTTON_LABEL_DUPLICATED", `${at}.text`, {
+            label: button.text,
+            index: labels.get(button.text) ?? 0,
+          });
         else labels.set(button.text, index);
       }
     }
@@ -116,50 +90,26 @@ export function validateButtons(
       button.type === "PHONE_NUMBER" &&
       !/^\+[1-9]\d{6,18}$/.test(button.phoneNumber.replace(/[\s-]/g, ""))
     ) {
-      report(
-        "BUTTON_PHONE_INVALID",
-        `${at}.phoneNumber`,
-        "Use the international format with country code, e.g. +15550100.",
-      );
+      report("BUTTON_PHONE_INVALID", `${at}.phoneNumber`);
     }
     if (button.type === "COPY_CODE") {
       if (button.example.trim() === "")
-        report(
-          "BUTTON_COPY_CODE_EXAMPLE_REQUIRED",
-          `${at}.example`,
-          "Add a sample coupon code.",
-        );
+        report("BUTTON_COPY_CODE_EXAMPLE_REQUIRED", `${at}.example`);
       else if (length(button.example) > 20)
-        report(
-          "BUTTON_COPY_CODE_EXAMPLE_TOO_LONG",
-          `${at}.example`,
-          "Coupon codes can have at most 20 characters.",
-        );
+        report("BUTTON_COPY_CODE_EXAMPLE_TOO_LONG", `${at}.example`, {
+          max: 20,
+        });
     }
   });
 }
 
 function validateLabel(text: string, path: string, { report }: Context) {
-  if (text.trim() === "")
-    return report("BUTTON_LABEL_REQUIRED", path, "Button text is required.");
+  if (text.trim() === "") return report("BUTTON_LABEL_REQUIRED", path);
   if (length(text) > 25)
-    report(
-      "BUTTON_LABEL_TOO_LONG",
-      path,
-      `Button text can have at most 25 characters; this one has ${length(text)}.`,
-    );
-  if (placeholders(text).length > 0)
-    report(
-      "BUTTON_LABEL_PARAMETER",
-      path,
-      "Button text cannot contain variables.",
-    );
+    report("BUTTON_LABEL_TOO_LONG", path, { max: 25, length: length(text) });
+  if (placeholders(text).length > 0) report("BUTTON_LABEL_PARAMETER", path);
   if (hasMarkup(text) || /[_~`]/.test(text))
-    report(
-      "BUTTON_LABEL_FORMATTING",
-      path,
-      "Button text cannot contain *, _, ~ or ` characters.",
-    );
+    report("BUTTON_LABEL_FORMATTING", path);
 }
 
 function validateUrl(
@@ -173,18 +123,9 @@ function validateUrl(
     params.length > 1 ||
     (params.length === 1 && !url.endsWith(params[0]!.raw))
   ) {
-    report(
-      "BUTTON_URL_PARAM_POSITION",
-      path,
-      "A URL button can have one variable, and only at the very end.",
-    );
+    report("BUTTON_URL_PARAM_POSITION", path);
   }
-  if (length(url) > 2000)
-    report(
-      "BUTTON_URL_TOO_LONG",
-      path,
-      "URLs can have at most 2000 characters.",
-    );
+  if (length(url) > 2000) report("BUTTON_URL_TOO_LONG", path, { max: 2000 });
 
   const sample = params.reduce(
     (text, p) =>
@@ -195,18 +136,10 @@ function validateUrl(
   try {
     parsed = new URL(sample);
   } catch {
-    return report(
-      "BUTTON_URL_INVALID",
-      path,
-      "Enter a full URL starting with https:// or http://.",
-    );
+    return report("BUTTON_URL_INVALID", path, { reason: "format" });
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return report(
-      "BUTTON_URL_INVALID",
-      path,
-      "URL buttons only accept http and https links.",
-    );
+    return report("BUTTON_URL_INVALID", path, { reason: "protocol" });
   }
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
@@ -219,31 +152,19 @@ function validateUrl(
       `${host}${parsed.pathname}`.startsWith(allowed),
     )
   ) {
-    report(
-      "BUTTON_URL_WHATSAPP_DIRECT",
-      path,
-      "Links that open a WhatsApp chat (wa.me, whatsapp.com) are not allowed in URL buttons.",
-    );
+    report("BUTTON_URL_WHATSAPP_DIRECT", path);
   }
   if (
     options.shortenerDomains.some(
       (domain) => host === domain || host.endsWith(`.${domain}`),
     )
   ) {
-    report(
-      "BUTTON_URL_SHORTENED",
-      path,
-      `Shortened links (${host}) are rejected. Use the full destination URL.`,
-    );
+    report("BUTTON_URL_SHORTENED", path, { host });
   }
   if (
     REDIRECT_PARAMS.some((param) => parsed.searchParams.has(param)) ||
     (/\/link$/.test(parsed.pathname) && parsed.searchParams.has("u"))
   ) {
-    report(
-      "BUTTON_URL_REDIRECT",
-      path,
-      "Links that redirect to another site through a query parameter are rejected. Link to the final page.",
-    );
+    report("BUTTON_URL_REDIRECT", path);
   }
 }

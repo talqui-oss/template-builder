@@ -5,9 +5,11 @@ import {
   toPreviewModel,
   type EditorLabels,
   type EditorOption,
+  type EditorOptions,
   type Issue,
   type Platform,
   type PreviewNode,
+  type PreviewOptions,
   type Template,
   type Variables,
 } from "@talqui-oss/template-builder";
@@ -30,6 +32,8 @@ export type TemplatePreviewProps = {
   platform?: Platform;
   /** Time shown in the bubble, e.g. `"21:11"`. */
   time?: string;
+  /** Sample order for order details templates (reference, amount, payment methods). */
+  orderDetails?: PreviewOptions["orderDetails"];
   className?: string;
   /** Called with the validation issues whenever they change. The preview renders either way. */
   onIssues?: (issues: Issue[]) => void;
@@ -41,12 +45,13 @@ export function TemplatePreview({
   values,
   platform,
   time,
+  orderDetails,
   className,
   onIssues,
 }: TemplatePreviewProps) {
   const model = useMemo(
-    () => toPreviewModel(template, { values }),
-    [template, values],
+    () => toPreviewModel(template, { values, orderDetails }),
+    [template, values, orderDetails],
   );
   // Compare by content so a new array with the same issues does not call back again.
   const issuesKey = JSON.stringify(model.issues);
@@ -84,6 +89,12 @@ export type TemplateEditorProps = {
   languages?: EditorOption[];
   /** Texts to replace, e.g. to show the editor in another language. */
   labels?: Partial<EditorLabels>;
+  /** Categories offered. Default: all three. */
+  categories?: EditorOptions["categories"];
+  /** Header types offered. */
+  headerTypes?: EditorOptions["headerTypes"];
+  /** Button types the editor creates. */
+  buttonTypes?: EditorOptions["buttonTypes"];
   className?: string;
 };
 
@@ -93,6 +104,9 @@ export function TemplateEditor({
   onChange,
   languages,
   labels,
+  categories,
+  headerTypes,
+  buttonTypes,
   className,
 }: TemplateEditorProps) {
   const idPrefix = `tb${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -100,7 +114,14 @@ export function TemplateEditor({
   const remembered = useRef<Variables>({});
   if (template.category !== "AUTHENTICATION")
     Object.assign(remembered.current, template.variables);
-  const tree = editorTree(template, { idPrefix, languages, labels });
+  const tree = editorTree(template, {
+    idPrefix,
+    languages,
+    labels,
+    categories,
+    headerTypes,
+    buttonTypes,
+  });
   const edit = (id: string, value?: string | boolean) =>
     onChange(applyEdit(template, id, value, remembered.current, labels));
   return toEditorElement(

@@ -120,7 +120,7 @@ const [template, setTemplate] = useState(initial);
 <TemplatePreview template={template} />
 ```
 
-In Vue: `<TemplateEditor v-model:template="template" />`. Theme it with the `--tb-editor-*` custom properties. To show the editor in another language, pass `labels` with the texts to replace (the keys and English defaults are in `EDITOR_LABELS`), e.g. `<TemplateEditor labels={{ basics: "Básico", body: "Corpo" }} />`. Without a UI framework, `editorSections(template)` and `applyEdit(template, id, value)` from the core package give the same form as data.
+In Vue: `<TemplateEditor v-model:template="template" />`. Theme it with the `--tb-editor-*` custom properties. To show the editor in another language, pass `labels` with the texts to replace (the keys and English defaults are in `EDITOR_LABELS`), e.g. `<TemplateEditor labels={{ basics: "Básico", body: "Corpo" }} />`. Without a UI framework, `editorSections(template)` and `applyEdit(template, id, value)` from the core package give the same form as data. To narrow what the editor offers, pass `categories`, `headerTypes` and `buttonTypes` (defaults: every category; `NONE`, `TEXT`, `IMAGE`, `VIDEO`, `DOCUMENT`; `QUICK_REPLY`, `URL`, `PHONE_NUMBER`, `COPY_CODE`; `VOICE_CALL` and `ORDER_DETAILS` are opt-in). A value the template already uses stays visible even when it is outside the list. The media header field has `kind: "file"` and an `accept` list: the built-in editor shows a URL input, a headless form can render its own upload and call `applyEdit(template, "header.url", url)`.
 
 ## Links
 

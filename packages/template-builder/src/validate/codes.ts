@@ -1,6 +1,7 @@
 /** Every issue `validate` can report, with its default severity. Codes are stable across releases. */
 export const codes = {
   SCHEMA_INVALID: "error",
+  NAME_REQUIRED: "error",
   NAME_INVALID: "error",
   NAME_TOO_LONG: "error",
   LANGUAGE_INVALID: "error",
@@ -26,8 +27,8 @@ export const codes = {
 
   BODY_REQUIRED: "error",
   BODY_TOO_LONG: "error",
-  BODY_MULTIPLE_NEWLINES: "error",
-  BODY_EMOJI_LIMIT: "error",
+  BODY_MULTIPLE_NEWLINES: "warning",
+  BODY_EMOJI_LIMIT: "warning",
 
   FOOTER_TOO_LONG: "error",
   FOOTER_PARAMETER: "error",

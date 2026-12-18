@@ -12,6 +12,13 @@ export type PreviewLocale = {
   copyCode: string;
   copyOfferCode: string;
   seeAllOptions: string;
+  /** Order details messages. `{id}` is replaced by the reference. */
+  orderReference: string;
+  payWith: string;
+  total: string;
+  copyPixCode: string;
+  copyBoletoCode: string;
+  payWithLink: string;
 };
 
 const LOCALES: Record<string, PreviewLocale> = {
@@ -22,6 +29,12 @@ const LOCALES: Record<string, PreviewLocale> = {
     copyCode: "Copy code",
     copyOfferCode: "Copy offer code",
     seeAllOptions: "See all options",
+    orderReference: "Reference no.: {id}",
+    payWith: "Pay with",
+    total: "Total",
+    copyPixCode: "Copy Pix code",
+    copyBoletoCode: "Copy boleto code",
+    payWithLink: "Pay with link",
   },
   // Checked against messages received on an iPhone.
   pt: {
@@ -31,6 +44,12 @@ const LOCALES: Record<string, PreviewLocale> = {
     copyCode: "Copiar código",
     copyOfferCode: "Copiar código da oferta",
     seeAllOptions: "Ver todas as opções",
+    orderReference: "Nº da cobrança: {id}",
+    payWith: "Pagar com",
+    total: "Total",
+    copyPixCode: "Copiar código Pix",
+    copyBoletoCode: "Copiar código do boleto",
+    payWithLink: "Pagar com link",
   },
 };
 

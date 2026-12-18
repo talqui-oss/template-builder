@@ -3,6 +3,9 @@ export { validate, codes } from "./validate";
 export type {
   Code,
   Issue,
+  IssueParams,
+  Locale,
+  Messages,
   Severity,
   ValidateOptions,
   ValidationResult,
@@ -14,11 +17,13 @@ export type { Adapter, HttpRequest } from "./adapters/types";
 export { toPreviewModel } from "./preview/model";
 export type {
   ButtonIcon,
+  PaymentMethod,
   PreviewButton,
   PreviewCard,
   PreviewHeader,
   PreviewModel,
   PreviewOptions,
+  PreviewOrderDetails,
 } from "./preview/model";
 export type { Line, Span } from "./preview/format";
 export { previewTree } from "./preview/tree";
@@ -33,9 +38,11 @@ export {
 export type {
   EditorField,
   EditorLabels,
+  EditorButtonType,
   EditorOption,
   EditorOptions,
   EditorRow,
   EditorSection,
+  HeaderKind,
 } from "./editor/model";
 export { editorTree } from "./editor/tree";

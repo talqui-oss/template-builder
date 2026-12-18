@@ -252,6 +252,88 @@
   font-size: 14px;
 }
 
+/* Order details: the box WhatsApp draws above the text, inset like a media header. */
+.tb-order {
+  margin: calc(3.33px - var(--tb-padding-top))
+    calc(3.33px - var(--tb-padding-right)) var(--tb-media-gap)
+    calc(3.33px - var(--tb-padding-x));
+  padding: 4px 12px;
+  border-radius: calc(var(--tb-bubble-radius) - 3.33px);
+  background: #f2f2f2;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.tb-order__reference {
+  padding: 8px 0;
+  color: var(--tb-muted);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+}
+
+.tb-order__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px dashed #d4d4d4;
+}
+
+.tb-order__document {
+  justify-content: flex-start;
+  gap: 16px;
+  min-height: 56px;
+  padding-left: 22px;
+  font-size: 16px;
+}
+
+.tb-order__pdf {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  padding-bottom: 3px;
+  border-radius: 2px 7px 2px 2px;
+  background: #e5252a;
+  color: #fff;
+  font-size: 7px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tb-order__methods {
+  display: flex;
+  gap: 4px;
+}
+
+.tb-order__method {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 25px;
+  border: 1px solid #c8c8c8;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.tb-order__method svg {
+  fill: var(--tb-text);
+}
+
+.tb-order__method svg[data-method="link"] {
+  fill: none;
+  stroke: var(--tb-text);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.tb-order__total strong {
+  font-weight: 600;
+}
+
 /* Carousel cards scroll sideways under the bubble. */
 .tb-card {
   width: 260px;

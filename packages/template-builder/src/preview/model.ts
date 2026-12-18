@@ -24,6 +24,20 @@ export type PreviewHeader =
   | { type: "LOCATION" }
   | { type: "PRODUCT" };
 
+/** Ways to pay an order details message. */
+export type PaymentMethod = "pix" | "boleto" | "link";
+
+/** The order box WhatsApp draws on top of an order details message. */
+export type PreviewOrderDetails = {
+  reference: string;
+  /** A document header is shown inside the box. */
+  document?: { url: string; filename: string };
+  payWith: string;
+  methods: PaymentMethod[];
+  totalLabel: string;
+  total: string;
+};
+
 export type PreviewCard = {
   header: PreviewHeader;
   body: Line[];
@@ -43,6 +57,8 @@ export type PreviewModel = {
   /** Buttons moved behind "See all options" when there are more than 3. */
   overflow: PreviewButton[];
   carousel?: PreviewCard[];
+  /** Set for `displayFormat: "ORDER_DETAILS"`. */
+  orderDetails?: PreviewOrderDetails;
   issues: Issue[];
 };
 
@@ -51,6 +67,20 @@ export type PreviewOptions = {
   values?: Record<string, string>;
   /** Language of the phone, for the texts WhatsApp itself writes there. Default `en`. */
   deviceLanguage?: string;
+  /**
+   * Sample order for `displayFormat: "ORDER_DETAILS"` templates. The order is sent with each
+   * message, not with the template, so the preview fills in this sample.
+   */
+  orderDetails?: {
+    /** Default `"123456"`. */
+    referenceId?: string;
+    /** Default `100`. */
+    amount?: number;
+    /** ISO currency code. Default `"BRL"`. */
+    currency?: string;
+    /** One button per method, in this order. Default `["pix", "boleto"]`. */
+    paymentMethods?: PaymentMethod[];
+  };
 };
 
 // WhatsApp shows up to 3 buttons; past that it shows 2 and a "See all options" row.
@@ -63,7 +93,7 @@ const SAMPLE_CODE = "123456";
  */
 export function toPreviewModel(
   template: Template,
-  { values = {}, deviceLanguage = "en" }: PreviewOptions = {},
+  { values = {}, deviceLanguage = "en", orderDetails }: PreviewOptions = {},
 ): PreviewModel {
   const locale = localeFor(template.language);
   const { seeAllOptions } = localeFor(deviceLanguage);
@@ -96,6 +126,47 @@ export function toPreviewModel(
     values[name] ?? template.variables?.[name]?.example ?? `{{${name}}}`;
   const toButtons = (buttons: Button[] = []) =>
     buttons.map((button) => toButton(button, locale.copyOfferCode));
+
+  if (template.displayFormat === "ORDER_DETAILS") {
+    const methods = orderDetails?.paymentMethods ?? ["pix", "boleto"];
+    const document =
+      template.header?.type === "DOCUMENT"
+        ? (toHeader(template.header, resolve) as {
+            url: string;
+            filename: string;
+          })
+        : undefined;
+    const buttons = (template.buttons ?? []).flatMap((button) =>
+      button.type === "ORDER_DETAILS"
+        ? methods.map((method) => paymentButton(method, locale))
+        : [toButton(button, locale.copyOfferCode)],
+    );
+    return {
+      header:
+        template.header && !document
+          ? toHeader(template.header, resolve)
+          : undefined,
+      orderDetails: {
+        reference: locale.orderReference.replace(
+          "{id}",
+          orderDetails?.referenceId ?? "123456",
+        ),
+        document,
+        payWith: locale.payWith,
+        methods,
+        totalLabel: locale.total,
+        total: formatAmount(
+          orderDetails?.amount ?? 100,
+          orderDetails?.currency ?? "BRL",
+          template.language,
+        ),
+      },
+      body: parseText(template.body.text, resolve),
+      footer: template.footer && parseText(template.footer.text, resolve),
+      ...groupButtons(buttons, seeAllOptions),
+      issues,
+    };
+  }
 
   return {
     header: template.header && toHeader(template.header, resolve),
@@ -161,6 +232,27 @@ function toButton(button: Button, copyOfferCode: string): PreviewButton {
       return { label: button.text, icon: "list" };
     default:
       return { label: button.text, icon: "reply" };
+  }
+}
+
+function paymentButton(
+  method: PaymentMethod,
+  locale: ReturnType<typeof localeFor>,
+): PreviewButton {
+  if (method === "pix") return { label: locale.copyPixCode, icon: "copy" };
+  if (method === "boleto")
+    return { label: locale.copyBoletoCode, icon: "copy" };
+  return { label: locale.payWithLink, icon: "link" };
+}
+
+function formatAmount(amount: number, currency: string, language: string) {
+  try {
+    return new Intl.NumberFormat(language.replace("_", "-"), {
+      style: "currency",
+      currency,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
   }
 }
 

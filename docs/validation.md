@@ -6,7 +6,7 @@
 import { validate } from "@talqui-oss/template-builder";
 
 const result = validate(template);
-// { valid: false, issues: [{ code: "BUTTON_URL_SHORTENED", path: "buttons.0.url", message: "...", severity: "error" }] }
+// { valid: false, issues: [{ code: "BUTTON_URL_SHORTENED", path: "buttons.0.url", message: "...", params: { host: "bit.ly" }, severity: "error" }] }
 ```
 
 - `valid` is `true` when there are no errors. Warnings point at things that hurt delivery or display but do not block approval.
@@ -26,6 +26,22 @@ validate(template, {
 
 Some rules depend on your WhatsApp account: business accounts can be exempt from the variable ratio, the adjacent variables rule or the link checks. `validate` applies the strictest version by default. Turn a rule off with `disable` if your account is exempt.
 
+## Languages
+
+Messages come in English (default), Portuguese (Brazil) and Spanish. Pick one with `locale`, or replace single messages with `messages`: each gets the issue's `params` (limits, counts, names), so the text can show them.
+
+```ts
+validate(template, { locale: "pt_BR" });
+// "Use só letras minúsculas, números e _, por exemplo pedido_enviado."
+
+validate(template, {
+  messages: {
+    BODY_TOO_LONG: ({ max, length }) =>
+      `Keep it under ${max} characters (now ${length}).`,
+  },
+});
+```
+
 ## Notes on counting
 
 - Lengths count characters as people see them (Unicode code points), so an accented letter counts as one.
@@ -37,7 +53,8 @@ Some rules depend on your WhatsApp account: business accounts can be exempt from
 | Code                                | Severity | Message                                                                                                                           |
 | ----------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `SCHEMA_INVALID`                    | error    | The template does not have the shape of the schema, e.g. `body.text` is missing. The message names the field.                     |
-| `NAME_INVALID`                      | error    | Use only lowercase letters, numbers and underscores, e.g. order_shipped.                                                          |
+| `NAME_REQUIRED`                     | error    | Give the template a name.                                                                                                         |
+| `NAME_INVALID`                      | error    | The template name can only use lowercase letters, numbers and underscores, e.g. order_shipped.                                    |
 | `NAME_TOO_LONG`                     | error    | The name can have at most 512 characters.                                                                                         |
 | `LANGUAGE_INVALID`                  | error    | Use a locale code such as "en_US", "pt_BR" or "es".                                                                               |
 | `CATEGORY_MISMATCH`                 | error    | Templates with a COPY_CODE button must use the MARKETING category.                                                                |
@@ -59,8 +76,8 @@ Some rules depend on your WhatsApp account: business accounts can be exempt from
 | `HEADER_MEDIA_URL_INVALID`          | error    | Add a public https:// URL to a sample file.                                                                                       |
 | `BODY_REQUIRED`                     | error    | Body text is required.                                                                                                            |
 | `BODY_TOO_LONG`                     | error    | Body text can have at most 1024 characters; this one has 1517.                                                                    |
-| `BODY_MULTIPLE_NEWLINES`            | error    | Body text cannot have more than one blank line in a row.                                                                          |
-| `BODY_EMOJI_LIMIT`                  | error    | UTILITY templates can have at most 6 emojis in the body; this one has 7.                                                          |
+| `BODY_MULTIPLE_NEWLINES`            | warning  | Body text cannot have more than one blank line in a row.                                                                          |
+| `BODY_EMOJI_LIMIT`                  | warning  | UTILITY templates can have at most 6 emojis in the body; this one has 7.                                                          |
 | `FOOTER_TOO_LONG`                   | error    | Footer text can have at most 60 characters; this one has 61.                                                                      |
 | `FOOTER_PARAMETER`                  | error    | Footer text cannot contain variables.                                                                                             |
 | `FOOTER_NEWLINE`                    | error    | Footer text cannot have line breaks.                                                                                              |

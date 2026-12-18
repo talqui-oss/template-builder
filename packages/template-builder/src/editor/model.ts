@@ -33,6 +33,13 @@ export type EditorField =
       /** Code-like values (names, URLs, numbers) use a monospaced font. */
       mono?: boolean;
     })
+  | (FieldBase & {
+      /** A file the user picks. `value` is its public URL; render an upload or a URL input. */
+      kind: "file";
+      value: string;
+      /** File types accepted, in the format of the HTML `accept` attribute. */
+      accept: string;
+    })
   | (FieldBase & { kind: "select"; value: string; options: EditorOption[] })
   | (FieldBase & { kind: "segment"; value: string; options: EditorOption[] })
   | (FieldBase & { kind: "checkbox"; checked: boolean })
@@ -88,6 +95,10 @@ export const EDITOR_LABELS = {
   link: "Link",
   phone: "Phone",
   copyCode: "Copy code",
+  voiceCall: "Voice call",
+  orderDetails: "Order details",
+  callValidity: "Call valid for",
+  callValidityHint: "minutes",
   buttonText: "Button text",
   url: "URL",
   phoneNumber: "Phone number",
@@ -109,6 +120,7 @@ export const EDITOR_LABELS = {
   newQuickReply: "Reply",
   newLinkButton: "Open link",
   newPhoneButton: "Call us",
+  newVoiceCallButton: "Call on WhatsApp",
 };
 
 export type EditorOptions = {
@@ -116,7 +128,24 @@ export type EditorOptions = {
   languages?: EditorOption[];
   /** Texts to replace, e.g. to show the editor in another language. Default: English. */
   labels?: Partial<EditorLabels>;
+  /** Categories offered. Default: all three. */
+  categories?: Category[];
+  /** Header types offered. Default: NONE, TEXT, IMAGE, VIDEO, DOCUMENT. */
+  headerTypes?: HeaderKind[];
+  /** Button types the editor creates. Default: QUICK_REPLY, URL, PHONE_NUMBER, COPY_CODE. */
+  buttonTypes?: EditorButtonType[];
 };
+
+export type HeaderKind = "NONE" | "TEXT" | "IMAGE" | "VIDEO" | "DOCUMENT";
+
+/** Button types the editor can create. */
+export type EditorButtonType =
+  | "QUICK_REPLY"
+  | "URL"
+  | "PHONE_NUMBER"
+  | "COPY_CODE"
+  | "VOICE_CALL"
+  | "ORDER_DETAILS";
 
 const LANGUAGES: EditorOption[] = [
   { value: "en_US", label: "English (US)" },
@@ -138,15 +167,52 @@ const headerKinds = (l: EditorLabels): EditorOption[] => [
   { value: "DOCUMENT", label: l.headerDocument },
 ];
 
-/** Button types the editor creates. Others (flows, catalogs) are kept but shown as quick replies. */
-const BUTTON_TYPES = ["QUICK_REPLY", "URL", "PHONE_NUMBER", "COPY_CODE"];
+/** Button types the editor can create. Others (flows, catalogs) are kept but shown as quick replies. */
+const BUTTON_TYPES: EditorButtonType[] = [
+  "QUICK_REPLY",
+  "URL",
+  "PHONE_NUMBER",
+  "COPY_CODE",
+  "VOICE_CALL",
+  "ORDER_DETAILS",
+];
+
+const DEFAULT_BUTTON_TYPES: EditorButtonType[] = [
+  "QUICK_REPLY",
+  "URL",
+  "PHONE_NUMBER",
+  "COPY_CODE",
+];
 
 const buttonTypes = (l: EditorLabels): EditorOption[] => [
   { value: "QUICK_REPLY", label: l.quickReply },
   { value: "URL", label: l.link },
   { value: "PHONE_NUMBER", label: l.phone },
   { value: "COPY_CODE", label: l.copyCode },
+  { value: "VOICE_CALL", label: l.voiceCall },
+  { value: "ORDER_DETAILS", label: l.orderDetails },
 ];
+
+/** WhatsApp fixes the text of the order details button. */
+const ORDER_DETAILS_TEXT = "Copy Pix code";
+
+const MEDIA_ACCEPT: Record<string, string> = {
+  IMAGE: "image/jpeg,image/png",
+  VIDEO: "video/mp4",
+  DOCUMENT: "application/pdf",
+};
+
+/** The options allowed, plus the current value so a template is never edited without being seen. */
+const allowed = (
+  options: EditorOption[],
+  values: readonly string[] | undefined,
+  current?: string,
+) =>
+  values
+    ? options.filter(
+        (option) => values.includes(option.value) || option.value === current,
+      )
+    : options;
 
 const MAX_BUTTONS = 10;
 
@@ -188,7 +254,11 @@ export function editorSections(
             id: "category",
             label: l.category,
             value: template.category,
-            options: categories(l),
+            options: allowed(
+              categories(l),
+              options.categories,
+              template.category,
+            ),
           },
         ],
       },
@@ -198,8 +268,8 @@ export function editorSections(
     return [basics, codeSection(template, l)];
   return [
     basics,
-    contentSection(template, l),
-    buttonsSection(template, l),
+    contentSection(template, l, options),
+    buttonsSection(template, l, options),
     variablesSection(template, l),
   ];
 }
@@ -207,13 +277,14 @@ export function editorSections(
 function contentSection(
   template: StandardTemplate,
   l: EditorLabels,
+  options: EditorOptions,
 ): EditorSection {
   const header = template.header;
   // Location and product headers are kept as they are but show as "None": not editable yet.
-  const kinds = headerKinds(l);
-  const kind = kinds.some((option) => option.value === header?.type)
+  const kind = headerKinds(l).some((option) => option.value === header?.type)
     ? header!.type
     : "NONE";
+  const kinds = allowed(headerKinds(l), options.headerTypes, kind);
   const headerRow: EditorField[] = [
     {
       kind: "select",
@@ -233,11 +304,11 @@ function contentSection(
     });
   if (header && "url" in header)
     headerRow.push({
-      kind: "text",
+      kind: "file",
       id: "header.url",
       label: l.sampleFileUrl,
       value: header.url,
-      mono: true,
+      accept: MEDIA_ACCEPT[header.type] ?? "*/*",
     });
 
   return {
@@ -275,11 +346,13 @@ function contentSection(
 function buttonsSection(
   template: StandardTemplate,
   l: EditorLabels,
+  options: EditorOptions,
 ): EditorSection {
   const buttons = template.buttons ?? [];
+  const types = options.buttonTypes ?? DEFAULT_BUTTON_TYPES;
   const rows: EditorRow[] = buttons.map((button, index) => {
     const at = `buttons.${index}`;
-    const type = BUTTON_TYPES.includes(button.type)
+    const type = (BUTTON_TYPES as string[]).includes(button.type)
       ? button.type
       : "QUICK_REPLY";
     const fields: EditorField[] = [
@@ -288,10 +361,14 @@ function buttonsSection(
         id: `${at}.type`,
         label: l.buttonType,
         value: type,
-        options: buttonTypes(l),
+        options: allowed(buttonTypes(l), types, type),
       },
     ];
-    if ("text" in button && button.text !== undefined)
+    if (
+      "text" in button &&
+      button.text !== undefined &&
+      button.type !== "ORDER_DETAILS"
+    )
       fields.push({
         kind: "text",
         id: `${at}.text`,
@@ -321,6 +398,15 @@ function buttonsSection(
         id: `${at}.example`,
         label: l.sampleCode,
         value: button.example,
+        mono: true,
+      });
+    if (button.type === "VOICE_CALL")
+      fields.push({
+        kind: "text",
+        id: `${at}.ttlMinutes`,
+        label: l.callValidity,
+        hint: l.callValidityHint,
+        value: button.ttlMinutes === undefined ? "" : String(button.ttlMinutes),
         mono: true,
       });
     fields.push({
@@ -445,10 +531,13 @@ export function applyEdit(
         body: { addSecurityRecommendation: value === true },
       };
     if (id === "footer.codeExpirationMinutes") {
-      const digits = text.replace(/\D/g, "");
+      const codeExpirationMinutes = minutes(text);
       return {
         ...template,
-        footer: digits ? { codeExpirationMinutes: Number(digits) } : undefined,
+        footer:
+          codeExpirationMinutes === undefined
+            ? undefined
+            : { codeExpirationMinutes },
       };
     }
     if (id === "button.text")
@@ -468,7 +557,9 @@ export function applyEdit(
       },
     };
   return syncVariables(
-    editStandard(template, id, text, { ...EDITOR_LABELS, ...labels }),
+    syncDisplayFormat(
+      editStandard(template, id, text, { ...EDITOR_LABELS, ...labels }),
+    ),
     remembered,
   );
 }
@@ -513,10 +604,25 @@ function editStandard(
           text as Button["type"],
           "text" in button ? (button.text ?? "") : "",
         )
-      : ({ ...button, [field]: text } as Button);
+      : field === "ttlMinutes"
+        ? ({ ...button, ttlMinutes: minutes(text) } as Button)
+        : ({ ...button, [field]: text } as Button);
   return withButtons(
     buttons.map((current, i) => (i === index ? next : current)),
   );
+}
+
+const minutes = (text: string) => {
+  const digits = text.replace(/\D/g, "");
+  return digits ? Number(digits) : undefined;
+};
+
+/** An order details button turns the template into an order details message, and back. */
+function syncDisplayFormat(template: StandardTemplate): StandardTemplate {
+  const { displayFormat, ...rest } = template;
+  const order = template.buttons?.some((b) => b.type === "ORDER_DETAILS");
+  if (order) return { ...rest, displayFormat: "ORDER_DETAILS" };
+  return displayFormat === "ORDER_DETAILS" ? rest : template;
 }
 
 /**
@@ -574,5 +680,8 @@ function newButton(l: EditorLabels, type: Button["type"], label = ""): Button {
   if (type === "PHONE_NUMBER")
     return { type, text: label || l.newPhoneButton, phoneNumber: "+" };
   if (type === "COPY_CODE") return { type, example: "CODE10" };
+  if (type === "VOICE_CALL")
+    return { type, text: label || l.newVoiceCallButton };
+  if (type === "ORDER_DETAILS") return { type, text: ORDER_DETAILS_TEXT };
   return { type: "QUICK_REPLY", text: label || l.newQuickReply };
 }

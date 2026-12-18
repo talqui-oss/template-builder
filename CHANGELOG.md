@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.2.0](https://github.com/talqui-oss/template-builder/compare/v0.1.4...v0.2.0) (2026-12-18)
+
+### Features
+
+* editor options, localized validation, order details preview and two-way talqui models ([bf2a689](https://github.com/talqui-oss/template-builder/commit/bf2a6893e8b39aa41559d79c26fd00e0f8352068))
+
 ## [0.1.4](https://github.com/talqui-oss/template-builder/compare/v0.1.3...v0.1.4) (2026-11-10)
 
 ### Features
